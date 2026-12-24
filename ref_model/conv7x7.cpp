@@ -37,9 +37,9 @@ void conv7x7(
                 conv7[x][y][m] = 0;
 
                 //Depthwise Conv
-                    for(int i = 0; i < CHANNELS; i++){
-                        for(int j = 0; j < FIL_HEIGHT; j++){
-                            for(int k = 0; k < FIL_WIDTH; k++){
+                    for(int i = 0; i < FIL_HEIGHT;   i++){
+                        for(int j = 0; j < FIL_WIDTH;  j++){
+                            for(int k = 0; k < CHANNELS; k++){
                                 conv7[x][y][m] += in[U*x+i][U*y+j][k] * fil[i][j][k];
                             }
                         }
@@ -51,7 +51,12 @@ void conv7x7(
 
 int main(){
     mat_in_t in[HEIGHT][WIDTH][CHANNELS];
-    mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS];
+    mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS]
+    = {
+        {1, 0, -1},
+        {1, 0, -1},
+        {1, 0, -1}
+    };
     mat_out_t mat_zero[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS];
     mat_out_t mat_conv[HEIGHT][WIDTH][CHANNELS];
 
@@ -68,9 +73,41 @@ int main(){
             }
         }
     }
-
+    //input
+    printf("Matrix input: \n");
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT ; i++) {
+        for (int j = 0; j < WIDTH; j++) {
+            printf("%d ",in[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
     // Zero padding
     zeropadding(in, mat_zero);
+
+        // Print result
+    printf("Matrix zero-padded: \n");
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT + 2 * P; i++) {
+        for (int j = 0; j < WIDTH + 2 * P; j++) {
+            printf("%d ",mat_zero[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
     conv7x7(mat_zero,fil,mat_conv);
+printf("Conv matrix calculated: \n");
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH ; j++) {
+            printf("%d ", mat_conv[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
     return 0;
 }
