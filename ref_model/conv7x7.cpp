@@ -31,17 +31,17 @@ void conv7x7(
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS]
 ){
     for(int m = 0; m < CHANNELS; m++){
-        for(int x = 0; x < HEIGHT + 2*P; x++){
-            for(int y = 0; y < WIDTH + 2*P; y++){
+        for(int x = 0; x < HEIGHT; x++){
+            for(int y = 0; y < WIDTH; y++){
 
                 conv7[x][y][m] = 0;
 
                 //Depthwise Conv
                     for(int i = 0; i < FIL_HEIGHT;   i++){
                         for(int j = 0; j < FIL_WIDTH;  j++){
-                            for(int k = 0; k < CHANNELS; k++){
-                                conv7[x][y][m] += in[U*x+i][U*y+j][k] * fil[i][j][k];
-                            }
+                            // for(int k = 0; k < CHANNELS; k++){
+                                conv7[x][y][m] += in[U*x+i][U*y+j][m] * fil[i][j][m];
+                            // }
                         }
                     }
             }
@@ -51,12 +51,7 @@ void conv7x7(
 
 int main(){
     mat_in_t in[HEIGHT][WIDTH][CHANNELS];
-    mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS]
-    = {
-        {1, 0, -1},
-        {1, 0, -1},
-        {1, 0, -1}
-    };
+    mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS];
     mat_out_t mat_zero[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS];
     mat_out_t mat_conv[HEIGHT][WIDTH][CHANNELS];
 
@@ -73,6 +68,21 @@ int main(){
             }
         }
     }
+//initial filter
+    for(int c = 0; c < CHANNELS; c++){
+    for(int i = 0; i < FIL_HEIGHT; i++){
+        for(int j = 0; j < FIL_WIDTH; j++){
+
+            if(j == 0)
+                fil[i][j][c] = 1;
+            else if(j == 1)
+                fil[i][j][c] = 0;
+            else
+                fil[i][j][c] = -1;
+
+        }
+    }
+}
     //input
     printf("Matrix input: \n");
 for (int c = 0; c < CHANNELS; c++) {
