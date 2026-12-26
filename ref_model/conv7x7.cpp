@@ -1,4 +1,5 @@
 #include<iostream>
+#include<math.h>
 #include"convNext.h"
 
 using namespace std;
@@ -39,18 +40,72 @@ void conv7x7(
                 //Depthwise Conv
                     for(int i = 0; i < FIL_HEIGHT;   i++){
                         for(int j = 0; j < FIL_WIDTH;  j++){
-                            // for(int k = 0; k < CHANNELS; k++){
                                 conv7[x][y][m] += in[U*x+i][U*y+j][m] * fil[i][j][m];
-                            // }
                         }
                     }
             }
         }
     }
 }
+void Layer_Norm(
+    mat_out_t conv7[HEIGHT][WIDTH][CHANNELS],
+    mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS]
+){
+    mat_float_t u[HEIGHT][WIDTH]; //muy
+    mat_float_t o[HEIGHT][WIDTH]; //omega
+    mat_float_t Norm[HEIGHT][WIDTH][CHANNELS];
+    const float EPSILON = 1e-5f;
 
+    // Calculate Mean
+    for(int i = 0; i < HEIGHT; i++){
+        for(int j = 0; j < WIDTH; j++){
+
+            float sum = 0.0f;
+
+            for(int c = 0; c < CHANNELS; c++){
+                sum += (float)conv7[i][j][c];
+            }
+
+            u[i][j] = sum / CHANNELS;
+        }
+    }
+
+    // Calculate Variance
+    for(int i = 0; i < HEIGHT; i++){
+        for(int j = 0; j < WIDTH; j++){
+
+            float sum = 0.0f;
+
+            for(int c = 0; c < CHANNELS; c++){
+
+                float diff = (float)conv7[i][j][c] - u[i][j];
+
+                sum += diff * diff;
+            }
+
+            o[i][j] = sum / CHANNELS;
+        }
+    }
+
+    // Normalize
+    for(int i = 0; i < HEIGHT; i++){
+        for(int j = 0; j < WIDTH; j++){
+
+            float inv_std = 1.0f / sqrtf(o[i][j] + EPSILON);
+
+            for(int c = 0; c < CHANNELS; c++){
+
+                float norm = 
+                    ((float)conv7[i][j][c] - u[i][j]) * inv_std;
+
+                conv7_LN[i][j][c] = norm;
+            }
+        }
+    }
+}
 int main(){
     mat_in_t in[HEIGHT][WIDTH][CHANNELS];
+    mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS];
     mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS];
     mat_out_t mat_zero[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS];
     mat_out_t mat_conv[HEIGHT][WIDTH][CHANNELS];
@@ -114,6 +169,18 @@ for (int c = 0; c < CHANNELS; c++) {
     for (int i = 0; i < HEIGHT; i++) {
         for (int j = 0; j < WIDTH ; j++) {
             printf("%d ", mat_conv[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+    Layer_Norm(mat_conv,conv7_LN);
+    printf("Layer Normalized conv matrix calculated: \n");
+//Print LN mat result
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH ; j++) {
+            printf("%f ", conv7_LN[i][j][c]);
         }
         printf("\n");
     }
