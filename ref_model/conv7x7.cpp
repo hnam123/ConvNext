@@ -103,13 +103,34 @@ void Layer_Norm(
         }
     }
 }
+
+void pointwise_conv(
+    mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS],
+    mat_float_t filter [N_FIL][CHANNELS], // Number of filter, filter's channels
+    mat_float_t conv7_pointwise[HEIGHT][WIDTH][4 * CHANNELS]
+){
+
+    for(int m = 0; m < HEIGHT; m++){
+        for(int n = 0; n < WIDTH; n++){
+            for(int c = 0; c < N_FIL ; c++){
+            conv7_pointwise[m][n][c] = 0.0f;
+
+                for(int k = 0; k < CHANNELS; k++){
+                    conv7_pointwise[m][n][c] += conv7_LN[m][n][k] * filter[c][k]; 
+                }
+        }
+    }
+}
+
+}
 int main(){
     mat_in_t in[HEIGHT][WIDTH][CHANNELS];
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS];
     mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS];
+    mat_float_t point_fil[N_FIL][CHANNELS];
     mat_out_t mat_zero[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS];
     mat_out_t mat_conv[HEIGHT][WIDTH][CHANNELS];
-
+    mat_float_t conv7_pointwise[HEIGHT][WIDTH][4 * CHANNELS];
     // Initialize input
     for (int c = 0; c < CHANNELS; c++) {
         for (int i = 0; i < HEIGHT; i++) {
@@ -181,6 +202,39 @@ for (int c = 0; c < CHANNELS; c++) {
     for (int i = 0; i < HEIGHT; i++) {
         for (int j = 0; j < WIDTH ; j++) {
             printf("%f ", conv7_LN[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+
+//initial 1x1_filter
+for(int c = 0; c < N_FIL; c++){
+    for(int i = 0; i < CHANNELS; i++){
+            if(i == 0)
+                point_fil[c][i] = 1.0f;
+            else if(i == 1)
+                point_fil[c][i] = 0.0f;
+            else if(i == 2)
+                point_fil[c][i] = 1.0f;
+    }
+}
+
+//print 1x1_filter
+    printf("Conv1x1 filter matirx: \n");
+for(int c = 0; c < N_FIL; c++){
+    for(int i = 0; i < FIL_HEIGHT; i++){
+                printf("%f ", point_fil[c][i]);
+    }
+    printf("\n");
+}
+pointwise_conv(conv7_LN, point_fil, conv7_pointwise);
+printf("Conv1x1 matirx output: \n");
+//Print 1x1 conv mat result
+for (int c = 0; c < 4 * CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH ; j++) {
+            printf("%f ", conv7_pointwise[i][j][c]);
         }
         printf("\n");
     }
