@@ -1,10 +1,10 @@
 #include<iostream>
-#include<math.h>
+#include<cmath>
 #include"convNext.h"
 
 using namespace std;
 
-void zeropadding(
+void zeropadding( //perfect loop -> able to flatten the most inner loop.
     mat_in_t in[HEIGHT][WIDTH][CHANNELS],
     mat_out_t out[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS]
 )
@@ -25,28 +25,33 @@ void zeropadding(
         }
     }
 }
-
-void conv7x7(
+//dimension = 1 chia cac hang
+//dimension = 2 chia cac cot
+//dimension = 3 chia chieu cao
+void conv7x7( // co the inline vao ham top de toi uu tiep
     mat_zero_t in[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS],
     mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS],
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS]
 ){
-    for(int m = 0; m < CHANNELS; m++){
+    mat_out_t sum[HEIGHT][WIDTH][CHANNELS];
+    for(int m = 0; m < CHANNELS; m++){ //imperfect loop -> pipeline outer loop
         for(int x = 0; x < HEIGHT; x++){
             for(int y = 0; y < WIDTH; y++){
 
-                conv7[x][y][m] = 0;
+                sum[x][y][m] = 0;
 
                 //Depthwise Conv
                     for(int i = 0; i < FIL_HEIGHT;   i++){
                         for(int j = 0; j < FIL_WIDTH;  j++){
-                                conv7[x][y][m] += in[U*x+i][U*y+j][m] * fil[i][j][m];
+                                sum[x][y][m] += in[U*x+i][U*y+j][m] * fil[i][j][m];
                         }
                     }
+                conv7[x][y][m] = sum[x][y][m];
             }
         }
     }
 }
+
 void Layer_Norm(
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS],
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS]
@@ -55,6 +60,20 @@ void Layer_Norm(
     mat_float_t o[HEIGHT][WIDTH]; //omega
     mat_float_t Norm[HEIGHT][WIDTH][CHANNELS];
     const float EPSILON = 1e-5f;
+
+
+        //input
+    printf("Matrix input: \n");
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT ; i++) {
+        for (int j = 0; j < WIDTH; j++) {
+            printf("%f ",(float)conv7[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+
 
     // Calculate Mean
     for(int i = 0; i < HEIGHT; i++){
@@ -69,7 +88,16 @@ void Layer_Norm(
             u[i][j] = sum / CHANNELS;
         }
     }
-
+//Print mean
+    printf("Matrix means: \n");
+    for (int i = 0; i < HEIGHT ; i++) {
+        for (int j = 0; j < WIDTH; j++) {
+            printf("%f ",u[i][j]);
+        }
+        printf("\n");
+    }
+        printf("\n");
+    
     // Calculate Variance
     for(int i = 0; i < HEIGHT; i++){
         for(int j = 0; j < WIDTH; j++){
@@ -87,6 +115,17 @@ void Layer_Norm(
         }
     }
 
+        //Print variance
+    printf("Matrix variance: \n");
+    for (int i = 0; i < HEIGHT ; i++) {
+        for (int j = 0; j < WIDTH; j++) {
+            printf("%f ",o[i][j]);
+        }
+        printf("\n");
+    }
+        printf("\n");
+
+
     // Normalize
     for(int i = 0; i < HEIGHT; i++){
         for(int j = 0; j < WIDTH; j++){
@@ -103,8 +142,7 @@ void Layer_Norm(
         }
     }
 }
-
-void pointwise_conv(
+void pointwise_conv_extend(
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS],
     mat_float_t filter [N_FIL][CHANNELS], // Number of filter, filter's channels
     mat_float_t conv7_pointwise[HEIGHT][WIDTH][4 * CHANNELS]
@@ -121,16 +159,60 @@ void pointwise_conv(
         }
     }
 }
+}
+void GELU(
+    mat_float_t conv7_pointwise[HEIGHT][WIDTH][4 * CHANNELS],
+    mat_float_t conv7_GELU[HEIGHT][WIDTH][4 * CHANNELS]
+){
+    const mat_float_t SQRT_2_PI = 0.7978845608f;
+    const mat_float_t COEFF = 0.044715f;
 
+    for (int c = 0; c < 4 * CHANNELS; c++) {
+        for (int i = 0; i < HEIGHT; i++) {
+            for (int j = 0; j < WIDTH; j++) {
+
+                mat_float_t x = conv7_pointwise[i][j][c];
+
+                mat_float_t x3 = x * x * x;
+
+                mat_float_t tanh_input =
+                    SQRT_2_PI * (x + COEFF * x3);
+
+                conv7_GELU[i][j][c] =
+                    0.5f * x * (1.0f + tanhf(tanh_input));
+            }
+        }
+    }
+}
+void pointwise_conv_narrow(
+    mat_float_t conv7_GELU[HEIGHT][WIDTH][4 * CHANNELS],
+    mat_float_t filter [N_FIL][CHANNELS], // Number of filter, filter's channels
+    mat_float_t conv7_output[HEIGHT][WIDTH][CHANNELS]
+){
+
+    for(int m = 0; m < HEIGHT; m++){
+        for(int n = 0; n < WIDTH; n++){
+            for(int c = 0; c < N_FIL ; c++){
+            conv7_output[m][n][c] = 0.0f;
+
+                for(int k = 0; k < CHANNELS; k++){
+                    conv7_output[m][n][c] += conv7_GELU[m][n][k] * filter[c][k]; 
+                }
+        }
+    }
+}
 }
 int main(){
     mat_in_t in[HEIGHT][WIDTH][CHANNELS];
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS];
     mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS];
-    mat_float_t point_fil[N_FIL][CHANNELS];
+    mat_float_t point_fil_extend[N_FIL][CHANNELS];
+    mat_float_t point_fil_narrow[CHANNELS][CHANNELS];
     mat_out_t mat_zero[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS];
     mat_out_t mat_conv[HEIGHT][WIDTH][CHANNELS];
+    mat_float_t conv7_output[HEIGHT][WIDTH][CHANNELS];
     mat_float_t conv7_pointwise[HEIGHT][WIDTH][4 * CHANNELS];
+    mat_float_t conv7_GELU[HEIGHT][WIDTH][4 * CHANNELS];
     // Initialize input
     for (int c = 0; c < CHANNELS; c++) {
         for (int i = 0; i < HEIGHT; i++) {
@@ -170,6 +252,7 @@ for (int c = 0; c < CHANNELS; c++) {
     }
     printf("\n");
 }
+    printf("\n");
     // Zero padding
     zeropadding(in, mat_zero);
 
@@ -184,6 +267,7 @@ for (int c = 0; c < CHANNELS; c++) {
     }
     printf("\n");
 }
+    printf("\n");
     conv7x7(mat_zero,fil,mat_conv);
 printf("Conv matrix calculated: \n");
 for (int c = 0; c < CHANNELS; c++) {
@@ -195,6 +279,7 @@ for (int c = 0; c < CHANNELS; c++) {
     }
     printf("\n");
 }
+    printf("\n");
     Layer_Norm(mat_conv,conv7_LN);
     printf("Layer Normalized conv matrix calculated: \n");
 //Print LN mat result
@@ -207,34 +292,81 @@ for (int c = 0; c < CHANNELS; c++) {
     }
     printf("\n");
 }
-
-//initial 1x1_filter
+    printf("\n");
+//initial extend 1x1_filter 
 for(int c = 0; c < N_FIL; c++){
     for(int i = 0; i < CHANNELS; i++){
             if(i == 0)
-                point_fil[c][i] = 1.0f;
+                point_fil_extend[c][i] = 1.0f;
             else if(i == 1)
-                point_fil[c][i] = 0.0f;
+                point_fil_extend[c][i] = 0.0f;
             else if(i == 2)
-                point_fil[c][i] = 1.0f;
+                point_fil_extend[c][i] = 1.0f;
     }
 }
-
+//initial narrow 1x1_filter 
+for(int c = 0; c < CHANNELS; c++){
+    for(int i = 0; i < CHANNELS; i++){
+            if(i == 0)
+                point_fil_narrow[c][i] = 0.0f;
+            else if(i == 1)
+                point_fil_narrow[c][i] = 1.0f;
+            else if(i == 2)
+                point_fil_narrow[c][i] = 0.0f;
+    }
+}
 //print 1x1_filter
-    printf("Conv1x1 filter matirx: \n");
+    printf("Conv1x1 extend filter matirx: \n");
 for(int c = 0; c < N_FIL; c++){
     for(int i = 0; i < FIL_HEIGHT; i++){
-                printf("%f ", point_fil[c][i]);
+                printf("%f ", point_fil_extend[c][i]);
     }
     printf("\n");
 }
-pointwise_conv(conv7_LN, point_fil, conv7_pointwise);
+    printf("\n");
+
+pointwise_conv_extend(conv7_LN, point_fil_extend, conv7_pointwise);
 printf("Conv1x1 matirx output: \n");
 //Print 1x1 conv mat result
 for (int c = 0; c < 4 * CHANNELS; c++) {
     for (int i = 0; i < HEIGHT; i++) {
         for (int j = 0; j < WIDTH ; j++) {
             printf("%f ", conv7_pointwise[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+    printf("\n");
+GELU(conv7_pointwise,conv7_GELU);
+printf("GELU matirx output: \n");
+//Print 1x1 conv mat result
+for (int c = 0; c < 4 * CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH ; j++) {
+            printf("%f ", conv7_GELU[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+    printf("\n");
+pointwise_conv_narrow(conv7_GELU, point_fil_narrow,conv7_output);
+    //print 1x1_filter
+    printf("Conv1x1 narrow filter matirx: \n");
+for(int c = 0; c < CHANNELS; c++){
+    for(int i = 0; i < FIL_HEIGHT; i++){
+                printf("%f ", point_fil_narrow[c][i]);
+    }
+    printf("\n");
+}
+    printf("\n");
+printf(" output maps: \n");
+//Print 1x1 conv mat result
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH ; j++) {
+            printf("%f ", conv7_output[i][j][c]);
         }
         printf("\n");
     }
