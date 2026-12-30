@@ -25,16 +25,14 @@ void zeropadding( //perfect loop -> able to flatten the most inner loop.
         }
     }
 }
-//dimension = 1 chia cac hang
-//dimension = 2 chia cac cot
-//dimension = 3 chia chieu cao
-void conv7x7( // co the inline vao ham top de toi uu tiep
+
+void conv7x7(
     mat_zero_t in[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS],
     mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS],
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS]
 ){
     mat_out_t sum[HEIGHT][WIDTH][CHANNELS];
-    for(int m = 0; m < CHANNELS; m++){ //imperfect loop -> pipeline outer loop
+    for(int m = 0; m < CHANNELS; m++){
         for(int x = 0; x < HEIGHT; x++){
             for(int y = 0; y < WIDTH; y++){
 
@@ -56,8 +54,8 @@ void Layer_Norm(
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS],
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS]
 ){
-    mat_float_t u[HEIGHT][WIDTH]; //muy
-    mat_float_t o[HEIGHT][WIDTH]; //omega
+    mat_float_t u[HEIGHT][WIDTH]; //means
+    mat_float_t o[HEIGHT][WIDTH]; //variances
     mat_float_t Norm[HEIGHT][WIDTH][CHANNELS];
     const float EPSILON = 1e-5f;
 
