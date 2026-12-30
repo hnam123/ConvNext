@@ -202,6 +202,19 @@ void pointwise_conv_narrow(
     }
 }
 }
+void residual_comb(
+    mat_in_t in[HEIGHT][WIDTH][CHANNELS],
+    mat_float_t conv7_maps[HEIGHT][WIDTH][CHANNELS],
+    mat_float_t output_maps[HEIGHT][WIDTH][CHANNELS]
+){
+    for(int m = 0; m < HEIGHT; m++){
+        for(int n = 0; n < WIDTH; n++){
+            for(int c = 0; c < CHANNELS; c++){
+                    output_maps[m][n][c] = in[m][n][c] + conv7_maps[m][n][c]; 
+                }
+            }
+    }
+}
 int main(){
     mat_in_t in[HEIGHT][WIDTH][CHANNELS];
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS];
@@ -210,9 +223,10 @@ int main(){
     mat_float_t point_fil_narrow[CHANNELS][CHANNELS];
     mat_out_t mat_zero[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS];
     mat_out_t mat_conv[HEIGHT][WIDTH][CHANNELS];
-    mat_float_t conv7_output[HEIGHT][WIDTH][CHANNELS];
     mat_float_t conv7_pointwise[HEIGHT][WIDTH][4 * CHANNELS];
     mat_float_t conv7_GELU[HEIGHT][WIDTH][4 * CHANNELS];
+    mat_float_t conv7_output[HEIGHT][WIDTH][CHANNELS];
+    mat_float_t residual_output[HEIGHT][WIDTH][CHANNELS];
     // Initialize input
     for (int c = 0; c < CHANNELS; c++) {
         for (int i = 0; i < HEIGHT; i++) {
@@ -367,6 +381,19 @@ for (int c = 0; c < CHANNELS; c++) {
     for (int i = 0; i < HEIGHT; i++) {
         for (int j = 0; j < WIDTH ; j++) {
             printf("%f ", conv7_output[i][j][c]);
+        }
+        printf("\n");
+    }
+    printf("\n");
+}
+    residual_comb(in,conv7_output,residual_output);
+        printf("\n");
+printf(" residual combined output maps: \n");
+//Print 1x1 conv mat result
+for (int c = 0; c < CHANNELS; c++) {
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH ; j++) {
+            printf("%f ", residual_output[i][j][c]);
         }
         printf("\n");
     }
