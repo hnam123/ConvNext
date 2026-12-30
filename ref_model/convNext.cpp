@@ -25,14 +25,16 @@ void zeropadding( //perfect loop -> able to flatten the most inner loop.
         }
     }
 }
-
-void conv7x7(
+//dimension = 1 chia cac hang
+//dimension = 2 chia cac cot
+//dimension = 3 chia chieu cao
+void conv7x7( // co the inline vao ham top de toi uu tiep
     mat_zero_t in[HEIGHT + 2 * P][WIDTH + 2 * P][CHANNELS],
     mat_fil fil[FIL_HEIGHT][FIL_WIDTH][CHANNELS],
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS]
 ){
     mat_out_t sum[HEIGHT][WIDTH][CHANNELS];
-    for(int m = 0; m < CHANNELS; m++){
+    for(int m = 0; m < CHANNELS; m++){ //imperfect loop -> pipeline outer loop
         for(int x = 0; x < HEIGHT; x++){
             for(int y = 0; y < WIDTH; y++){
 
@@ -54,8 +56,8 @@ void Layer_Norm(
     mat_out_t conv7[HEIGHT][WIDTH][CHANNELS],
     mat_float_t conv7_LN[HEIGHT][WIDTH][CHANNELS]
 ){
-    mat_float_t u[HEIGHT][WIDTH]; //means
-    mat_float_t o[HEIGHT][WIDTH]; //variances
+    mat_float_t u[HEIGHT][WIDTH]; //muy
+    mat_float_t o[HEIGHT][WIDTH]; //omega
     mat_float_t Norm[HEIGHT][WIDTH][CHANNELS];
     const float EPSILON = 1e-5f;
 
@@ -184,16 +186,16 @@ void GELU(
 }
 void pointwise_conv_narrow(
     mat_float_t conv7_GELU[HEIGHT][WIDTH][4 * CHANNELS],
-    mat_float_t filter [N_FIL][CHANNELS], // Number of filter, filter's channels
+    mat_float_t filter [CHANNELS][CHANNELS], // Number of filter, filter's channels
     mat_float_t conv7_output[HEIGHT][WIDTH][CHANNELS]
 ){
 
     for(int m = 0; m < HEIGHT; m++){
         for(int n = 0; n < WIDTH; n++){
-            for(int c = 0; c < N_FIL ; c++){
+            for(int c = 0; c < CHANNELS ; c++){
             conv7_output[m][n][c] = 0.0f;
 
-                for(int k = 0; k < CHANNELS; k++){
+                for(int k = 0; k < 4 * CHANNELS; k++){
                     conv7_output[m][n][c] += conv7_GELU[m][n][k] * filter[c][k]; 
                 }
         }
