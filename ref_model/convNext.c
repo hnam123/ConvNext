@@ -1,9 +1,7 @@
 #include <stdio.h>
 #include <math.h>
 
-#define conv7x7 conv7x7_header_decl
 #include "convNext.h"
-#undef conv7x7
 
 void zeropadding(
     mat_in_t in[HEIGHT][WIDTH][CHANNELS],
